@@ -1,6 +1,8 @@
 """Static ownership and hot-path contracts for esp_video_camera."""
 
+import ast
 from pathlib import Path
+import re
 
 
 COMPONENT = Path(__file__).resolve().parents[1] / "components" / "esp_video_camera"
@@ -80,8 +82,25 @@ def test_raw_consumer_and_ppa_contracts_remain_explicit() -> None:
 
 def test_component_uses_current_esp_video_contract() -> None:
     config = (COMPONENT / "__init__.py").read_text()
-
-    assert 'add_idf_component(name="espressif/esp_video", ref="2.4.1")' in config
+    dependencies = [
+        node for node in ast.walk(ast.parse(config))
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "add_idf_component"
+        and any(
+            item.arg == "name" and isinstance(item.value, ast.Constant)
+            and item.value.value == "espressif/esp_video"
+            for item in node.keywords
+        )
+    ]
+    assert len(dependencies) == 1
+    dependency = {
+        item.arg: ast.literal_eval(item.value) for item in dependencies[0].keywords
+    }
+    assert dependency["repo"] == "https://github.com/espressif/esp-video-components.git"
+    assert dependency["path"] == "esp_video"
+    assert re.fullmatch(r"[0-9a-f]{40}", dependency["ref"]), "Firmware must resolve an immutable official source"
+    assert '"CONFIG_ESP_VIDEO_USE_CUSTOMIZED_ESP_H264_VERSION", True' in config
     assert (
         '"CONFIG_ESP_VIDEO_ENABLE_HW_JPEG_ENC_VIDEO_DEVICE", jpeg_enabled'
         in config
