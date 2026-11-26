@@ -126,6 +126,30 @@ restarts streaming without reallocating them or polling the main loop.
 
 ---
 
+## Consumer frame budgets
+
+The capture task admits work separately for the ESPHome API/raw stream and the
+registered encoded JPEG consumer. A JPEG consumer starts with
+`start_jpeg_frame_consumer(consumer, max_fps, token)`. Zero `max_fps` inherits the
+camera cap; a positive value is capped by `max_framerate`. Existing one-argument
+callers keep their behavior. The optional token is echoed in `JpegFrame` so a
+consumer can reject callbacks from a previous session under its own lifecycle
+lock. Frame bytes remain borrowed only for the synchronous callback.
+
+For a camera capped at 10 FPS and a sole JPEG consumer negotiated at 5 FPS,
+frames rejected by that consumer do not run PPA or hardware JPEG encoding. If
+an API stream also requires 10 FPS, its frames still run and only the JPEG
+consumer's admitted frames reach its callback. A one-shot API image bypasses
+stream cadence without advancing the JPEG consumer's phase. Raw CSI keeps its
+existing device-rate policy; raw delivery from the hardware JPEG pipeline keeps
+the camera cap and does not force unnecessary JPEG encoding.
+
+The direct JPEG/UVC path uses the same fractional `FrameCadence` as hardware
+JPEG admission before an API copy or encoded callback. This preserves a 15 FPS
+budget from 20 FPS input instead of rounding the output down to 10 FPS. Runtime
+cap changes and consumer restarts begin a fresh phase; counter wrap and slow
+sources remain supported. These are admission limits, not throughput claims.
+
 ## Requirements
 
 * ESP32-P4 with a MIPI-CSI sensor supported by `esp_cam_sensor`
