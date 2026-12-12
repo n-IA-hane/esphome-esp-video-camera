@@ -749,7 +749,9 @@ void ESPVideoCamera::loop_direct_capture_() {
     return;
   }
 
-  if (buf.index < (uint32_t) this->num_capture_buffers_) {
+  if (buf.index < (uint32_t) this->num_capture_buffers_ &&
+      !(buf.flags & V4L2_BUF_FLAG_ERROR) && buf.bytesused > 0 &&
+      buf.bytesused <= this->capture_buffers_[buf.index].length) {
     const auto *data = static_cast<const uint8_t *>(
         this->capture_buffers_[buf.index].start);
     const uint64_t captured_us = static_cast<uint64_t>(esp_timer_get_time());
@@ -842,7 +844,8 @@ void ESPVideoCamera::loop_jpeg_pipeline_() {
   };
 
   if (cap_buf.index >= (uint32_t) this->num_capture_buffers_ ||
-      cap_buf.bytesused == 0) {
+      (cap_buf.flags & V4L2_BUF_FLAG_ERROR) || cap_buf.bytesused == 0 ||
+      cap_buf.bytesused > this->capture_buffers_[cap_buf.index].length) {
     requeue_raw();
     return;
   }
@@ -1061,6 +1064,9 @@ void ESPVideoCamera::loop_jpeg_pipeline_() {
   if (!requeue_raw())
     return;
 
+  if (jpeg_buf.index != 0 || (jpeg_buf.flags & V4L2_BUF_FLAG_ERROR) ||
+      jpeg_buf.bytesused == 0)
+    return;
   if (jpeg_buf.bytesused > this->jpeg_out_buffer_.length) {
     ESP_LOGE(TAG, "JPEG encoder returned an oversized frame");
     this->capture_faulted_.store(true, std::memory_order_release);

@@ -32,6 +32,7 @@ def test_p4_camera_has_one_video_provider(tmp_path, device):
             "i2c_id": "camera_bus",
             "device": device,
             "enable_uvc": device == "uvc",
+            "jpeg_quality": 100,
         },
     }
     path = tmp_path / "camera.yaml"
@@ -63,3 +64,34 @@ def test_p4_camera_has_one_video_provider(tmp_path, device):
     assert (build / "esp_video_camera/sc202cs_ipa.json").read_bytes() == (
         ROOT / "components/esp_video_camera/cfg/sc202cs.json"
     ).read_bytes()
+
+
+@pytest.mark.parametrize("device", ["jpeg", "csi", "/dev/video0", "/dev/video10", "uvc"])
+def test_native_display_checks_apply_only_to_csi(tmp_path, device):
+    config = {
+        "esphome": {"name": "camera-display"},
+        "esp32": {
+            "board": "esp32-p4-evboard",
+            "framework": {"type": "esp-idf", "advanced": {"execute_from_psram": False}},
+        },
+        "psram": {"mode": "hex", "speed": "200MHz"},
+        "i2c": {"id": "camera_bus", "sda": "GPIO7", "scl": "GPIO8"},
+        "external_components": [{
+            "source": {"type": "local", "path": str(ROOT / "components")},
+            "components": ["esp_video_camera"],
+        }],
+        "esp_ldo": [{"channel": 3, "voltage": "2.5V"}],
+        "display": [{"platform": "mipi_dsi", "model": "WAVESHARE-10.1-DSI-TOUCH-A"}],
+        "esp_video_camera": {
+            "name": "Camera", "i2c_id": "camera_bus", "device": device, "enable_uvc": device == "uvc",
+        },
+    }
+    path = tmp_path / "panel.yaml"
+    path.write_text(yaml.safe_dump(config))
+    result = subprocess.run([sys.executable, "-m", "esphome", "config", str(path)],
+                            capture_output=True, text=True, timeout=45)
+    if device == "uvc":
+        assert result.returncode == 0, result.stdout + result.stderr
+    else:
+        assert result.returncode != 0
+        assert "execute_from_psram: true" in result.stdout + result.stderr

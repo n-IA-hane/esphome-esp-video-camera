@@ -122,6 +122,7 @@ void*heap_caps_malloc(size_t n,int){++image_allocations;return std::malloc(n);}
 void heap_caps_free(void*p){std::free(p);}
 uint8_t sensor[1280000]{},rotated[1280000]{},encoded[16]{1,2,3};
 struct Device {
+ unsigned capture_flags=0, jpeg_flags=0;
  unsigned reported_fps=50,last_set_fps=0,fps_cap=0,raw_qbuf=0,ppa=0,jpeg=0,ppa_us=60000,raw_bytes=1280000;
  bool get_fail=false,set_fail=false,confirm_mismatch=false,raw_owned=false,ppa_reading=false,jpeg_raw_owned=false,fail_raw_qbuf=false;
  std::function<void()>on_ppa_done;
@@ -142,14 +143,14 @@ int fake_ioctl(int fd,unsigned long command,void*arg){
  if(command==VIDIOC_S_PARM){dev.last_set_fps=static_cast<v4l2_streamparm*>(arg)->parm.capture.timeperframe.denominator;if(dev.set_fail){errno=ENOTSUP;return -1;}if(!dev.confirm_mismatch)dev.reported_fps=dev.fps_cap?std::min(dev.last_set_fps,dev.fps_cap):dev.last_set_fps;return 0;}
  auto*buffer=static_cast<v4l2_buffer*>(arg);
  if(fd==1){
-  if(command==VIDIOC_DQBUF){assert(!dev.raw_owned);dev.raw_owned=true;buffer->index=0;buffer->bytesused=dev.raw_bytes;dev.events.push_back("raw_dq");return 0;}
+  if(command==VIDIOC_DQBUF){assert(!dev.raw_owned);dev.raw_owned=true;buffer->index=0;buffer->bytesused=dev.raw_bytes;buffer->flags=dev.capture_flags;dev.events.push_back("raw_dq");return 0;}
   assert(command==VIDIOC_QBUF);assert(dev.raw_owned&&!dev.ppa_reading&&!dev.jpeg_raw_owned);++dev.raw_qbuf;dev.events.push_back("raw_q");if(dev.fail_raw_qbuf){errno=EIO;return -1;}dev.raw_owned=false;return 0;
  }
  assert(fd==2);
  const unsigned step=(command==VIDIOC_QBUF?(buffer->type==V4L2_BUF_TYPE_VIDEO_OUTPUT?1:2):(buffer->type==V4L2_BUF_TYPE_VIDEO_CAPTURE?3:4));
  if(dev.fail_ioctl==step){errno=EIO;return -1;}
  if(step==1){dev.jpeg_raw_owned=buffer->m.userptr==reinterpret_cast<unsigned long>(sensor);dev.events.push_back("jpeg_own");}
- if(step==3){++dev.jpeg;clock_us+=12000;buffer->bytesused=3;dev.events.push_back("jpeg_encode");}
+ if(step==3){++dev.jpeg;clock_us+=12000;buffer->bytesused=3;buffer->flags=dev.jpeg_flags;dev.events.push_back("jpeg_encode");}
  if(step==4){dev.jpeg_raw_owned=false;dev.events.push_back("jpeg_release");}
  return 0;
 }
@@ -326,6 +327,22 @@ int main(int argc,char**argv){
  if(scenario=="raw-only") {cam.jpeg_frame_consumer_active_=false;cam.raw_frame_consumer_=&raw;cam.raw_frame_consumer_active_=true;}
  if(scenario=="startup") {cam.startup_frames_remaining_=1;cam.loop_jpeg_pipeline_();assert(dev.raw_qbuf==1&&dev.ppa==0);return 0;}
  if(scenario=="ppa-error") {dev.ppa_fail=true;cam.loop_jpeg_pipeline_();assert(dev.raw_qbuf==1&&dev.ppa==1&&dev.jpeg==0);return 0;}
+ if(scenario=="capture-error" || scenario=="capture-oversize"){
+  if(scenario=="capture-error") dev.capture_flags=V4L2_BUF_FLAG_ERROR;
+  else dev.raw_bytes=sizeof(sensor)+1;
+  cam.loop_jpeg_pipeline_();
+  assert(dev.raw_qbuf==1&&!dev.raw_owned&&dev.ppa==0&&dev.jpeg==0&&jpeg.count==0);
+  cam.loop_direct_capture_();
+  assert(dev.raw_qbuf==2&&!dev.raw_owned&&jpeg.count==0&&image_allocations==0);
+  return 0;
+ }
+ if(scenario=="jpeg-error"){
+  dev.jpeg_flags=V4L2_BUF_FLAG_ERROR;
+  cam.loop_jpeg_pipeline_();
+  assert(dev.raw_qbuf==1&&!dev.raw_owned&&dev.jpeg==1&&jpeg.count==0&&image_allocations==0);
+  dev.jpeg_flags=0;clock_us=200000;cam.loop_jpeg_pipeline_();
+  assert(jpeg.count==1&&dev.raw_qbuf==2);return 0;
+ }
  if(scenario=="empty-frame"){dev.raw_bytes=0;cam.loop_jpeg_pipeline_();assert(dev.raw_qbuf==1&&dev.ppa==0&&dev.jpeg==0&&jpeg.count==0);return 0;}
  if(scenario=="direct"){
   cam.is_hw_jpeg_=false;cam.jpeg_admission_active_=false;cam.stream_requesters_=1;dev.raw_bytes=3;
@@ -440,6 +457,9 @@ int main(int argc,char**argv){
         "shared",
         "direct",
         "dedicated-raw",
+        "capture-error",
+        "capture-oversize",
+        "jpeg-error",
         "empty-frame",
         "stop-during-ppa",
         "cadence-qbuf-error",

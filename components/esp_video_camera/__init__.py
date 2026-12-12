@@ -12,6 +12,7 @@ from pathlib import Path
 
 import esphome.codegen as cg
 from esphome.components import esp32, i2c
+from esphome.components.const import CONF_JPEG_QUALITY
 from esphome.components.esp32 import (
     add_extra_build_file,
     add_idf_component,
@@ -40,7 +41,6 @@ ESPVideoCamera = esp_video_camera_ns.class_(
     "ESPVideoCamera", Camera
 )
 
-CONF_JPEG_QUALITY = "jpeg_quality"
 CONF_MAX_FRAMERATE = "max_framerate"
 CONF_XCLK_PIN = "xclk_pin"
 CONF_XCLK_FREQUENCY = "xclk_frequency"
@@ -115,7 +115,7 @@ CONFIG_SCHEMA = cv.All(
             cv.Required(CONF_I2C_ID): cv.use_id(i2c.I2CBus),
             cv.Optional(CONF_DEVICE, default="jpeg"): _validate_device,
             cv.Optional(CONF_RESOLUTION, default="auto"): _validate_resolution,
-            cv.Optional(CONF_JPEG_QUALITY, default=10): cv.int_range(min=1, max=63),
+            cv.Optional(CONF_JPEG_QUALITY, default=10): cv.int_range(min=1, max=100),
             cv.Optional(CONF_MAX_FRAMERATE, default=10): cv.float_range(
                 min=0.1, max=60.0
             ),
@@ -137,6 +137,19 @@ CONFIG_SCHEMA = cv.All(
     .extend(cv.COMPONENT_SCHEMA),
     _validate_config,
 )
+
+
+def _validate_display_compatibility(config):
+    if config[CONF_DEVICE] in ("jpeg", "csi", "/dev/video0", "/dev/video10"):
+        # Use the same PSRAM and shared interrupt checks as ESPHome's CSI
+        # provider. This validation does not instantiate a second sensor.
+        from esphome.components import mipi_csi
+
+        return mipi_csi.FINAL_VALIDATE_SCHEMA(config)
+    return config
+
+
+FINAL_VALIDATE_SCHEMA = _validate_display_compatibility
 
 
 async def to_code(config):

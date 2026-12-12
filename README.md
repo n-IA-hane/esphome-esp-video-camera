@@ -225,7 +225,7 @@ esp_video_camera:
   i2c_id: cam_i2c
   device: jpeg        # hardware JPEG encoder (/dev/video10) --- MIPI-CSI sensors
   resolution: "auto"  # "auto" = the sensor's native/default mode
-  jpeg_quality: 10    # 1..63
+  jpeg_quality: 10    # 1..100
   rotation: 0         # 0/90/180/270 degrees clockwise, hardware PPA
   max_framerate: 10
   buffer_count: 3     # 2 or 3 queued V4L2 capture buffers
@@ -239,7 +239,7 @@ esp_video_camera:
 | `i2c_id` | *required* | ESPHome I2C bus used as SCCB. Can be shared with other devices. |
 | `device` | `jpeg` | `jpeg` = MIPI-CSI + hardware JPEG (`/dev/video10`); `csi` = raw CSI device; `uvc` / `uvc0`..`uvc9` = USB-UVC; or an explicit `/dev/videoN`. |
 | `resolution` | `auto` | `auto`, an alias (`QVGA`/`VGA`/`480P`/`720P`/`1080P`) or `WIDTHxHEIGHT`. Best-effort: the sensor must actually support the mode, see "Sensor modes". |
-| `jpeg_quality` | `10` | 1..63 (`V4L2_CID_JPEG_COMPRESSION_QUALITY`). |
+| `jpeg_quality` | `10` | 1..100 (`V4L2_CID_JPEG_COMPRESSION_QUALITY`). Higher values improve quality and increase bandwidth. |
 | `rotation` | `0` | `0`, `90`, `180` or `270` degrees clockwise. Hardware PPA; MIPI-CSI JPEG path only. |
 | `max_framerate` | `10` | Hardware-JPEG devices admit frames before raw callbacks, PPA and JPEG processing, using the native V4L2 rate when available. Other paths retain device frame skipping or the legacy API throttle. |
 | `buffer_count` | `3` | Number of queued V4L2 capture buffers. Use `2` to reduce capture memory while retaining double buffering. An RGB565 frame needs at least `width * height * 2` bytes, plus any driver alignment. |
@@ -272,7 +272,7 @@ issued from a foreign thread.
 | `set_runtime_exposure(int)` | `V4L2_CID_EXPOSURE` | sensor-specific (2..235 on the OV5647) |
 | `set_runtime_vflip(bool)` | `V4L2_CID_VFLIP` | on/off |
 | `set_runtime_hflip(bool)` | `V4L2_CID_HFLIP` | on/off |
-| `set_runtime_jpeg_quality(int)` | `V4L2_CID_JPEG_COMPRESSION_QUALITY` | 1..63 |
+| `set_runtime_jpeg_quality(int)` | `V4L2_CID_JPEG_COMPRESSION_QUALITY` | 1..100 |
 | `set_runtime_max_fps(float)` | current-session publish throttle; V4L2 rate is reapplied on the next capture start | > 0 |
 
 Check the `sensor ctrl:` enumeration in the log (fix 4) to see which controls
