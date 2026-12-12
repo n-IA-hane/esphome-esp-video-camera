@@ -458,3 +458,63 @@ def test_capture_admission_and_buffer_ownership(camera_binary, scenario):
         [camera_binary, scenario], capture_output=True, text=True, timeout=8
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("idf_major", [5, 6])
+def test_capture_task_core_follows_dsi_setup_only_for_idf6_csi(tmp_path, idf_major):
+    """Run the actual setup branch with both setup cores and all device aliases."""
+    setup = method((COMPONENT / "esp_video_camera.cpp").read_text(), "setup")
+    program = r"""
+#include <cassert>
+#include <string>
+#include <atomic>
+#define ESP_VIDEO_JPEG_DEVICE_NAME "/dev/video10"
+#define ESP_VIDEO_MIPI_CSI_DEVICE_NAME "/dev/video0"
+#define ESP_VIDEO_USB_UVC_NAME_PREFIX "/dev/video4"
+#define ESP_IDF_VERSION_VAL(a,b,c) ((a)*10000+(b)*100+(c))
+#define ESP_LOGE(...)
+#define ESP_LOGI(...)
+using BaseType_t = int;
+constexpr int O_RDWR=2, O_NONBLOCK=4, pdPASS=1;
+int setup_core, worker_core;
+int xPortGetCoreID() { return setup_core; }
+int open(const char *,int) { return 1; }
+void close(int) {}
+void *xSemaphoreCreateMutex() { return &worker_core; }
+void *xSemaphoreCreateBinaryStatic(int *storage) { return storage; }
+int xTaskCreatePinnedToCore(void(*)(void *),const char*,int,void*,int,int*,int core) {
+    worker_core=core;
+    return pdPASS;
+}
+struct ESPVideoCamera {
+    std::string device_, resolved_device_;
+    bool is_hw_jpeg_, is_raw_csi_;
+    void *frame_mutex_, *capture_task_done_;
+    int capture_task_done_storage_, capture_task_;
+    std::atomic<bool> capture_task_running_{false};
+    bool init_pipeline_(){return true;}
+    static void capture_task_trampoline(void*){}
+    void disable_loop(){}
+    void mark_failed(){assert(false);}
+    void setup();
+};
+""" + setup + r"""
+int main() {
+    for (setup_core=0;setup_core<=1;++setup_core) {
+        for (auto device: {"", "csi", "jpeg", "/dev/video0", "/dev/video10", "uvc", "uvc1", "/dev/video40"}) {
+            ESPVideoCamera camera;
+            camera.device_=device;
+            worker_core=-1;
+            camera.setup();
+            bool usb=camera.resolved_device_.starts_with("/dev/video4");
+            assert(worker_core==(!usb && ESP_IDF_VERSION>=60000 ? setup_core : 0));
+        }
+    }
+}
+"""
+    source = tmp_path / "setup.cpp"
+    source.write_text(program)
+    binary = tmp_path / "setup"
+    subprocess.run(["g++", "-std=c++20", f"-DESP_IDF_VERSION={idf_major * 10000}",
+                    str(source), "-o", str(binary)], check=True)
+    subprocess.run([str(binary)], check=True)

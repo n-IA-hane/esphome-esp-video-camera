@@ -65,8 +65,10 @@ ioctls on the JPEG M2M fd --- directly inside ESPHome's `loop()`. Any stall over
 This is not a corner case: Home Assistant polls the camera entity by itself, so
 the board went into a reboot loop roughly every 40 s with no user interaction.
 
-Fix: a dedicated task (`esp_video_cap`, 8 KB internal stack, priority 3, pinned
-to CPU0 --- `loopTask` runs on CPU1) owns the pipeline and all blocking ioctls. It
+A dedicated task (`esp_video_cap`, 8 KB internal stack, priority 3) owns the
+pipeline and all blocking ioctls. On ESP-IDF 6, CSI and hardware JPEG capture
+run on the setup core to share the DW-GDMA interrupt with the DSI display.
+USB capture and sensor initialization remain on CPU0. The capture task
 copies the finished JPEG into PSRAM and parks it in a mutex-protected pending
 slot; `loop()` only picks the frame up and hands it to the listeners, because
 the ESPHome API callbacks are not thread-safe. This mirrors what the core

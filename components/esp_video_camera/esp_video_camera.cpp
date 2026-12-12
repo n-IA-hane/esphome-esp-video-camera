@@ -7,6 +7,7 @@
 #include "esphome/core/hal.h"
 
 #include "esp_heap_caps.h"
+#include "esp_idf_version.h"
 #include "esp_timer.h"
 
 #include <algorithm>
@@ -279,16 +280,22 @@ void ESPVideoCamera::setup() {
   }
   close(test_fd);
 
-  // Local gate: blocking DQBUF calls live in this capture task, not loopTask.
-  // The task is not subscribed to task_wdt. Its 8 KiB internal stack runs at
-  // priority 3 on CPU0, separate from loopTask on CPU1.
+  // Keep blocking V4L2 calls on a dedicated task. On IDF 6 the CSI and
+  // DSI channels share a named DW-GDMA interrupt group. STREAMON must
+  // allocate its interrupt on the same core as display setup, including
+  // when the JPEG encoder opens CSI indirectly or a stream is restarted.
+  BaseType_t capture_core = 0;
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+  if (this->is_hw_jpeg_ || this->resolved_device_ == ESP_VIDEO_MIPI_CSI_DEVICE_NAME)
+    capture_core = xPortGetCoreID();
+#endif
   this->frame_mutex_ = xSemaphoreCreateMutex();
   this->capture_task_done_ =
       xSemaphoreCreateBinaryStatic(&this->capture_task_done_storage_);
   this->capture_task_running_.store(true, std::memory_order_release);
   if (this->frame_mutex_ == nullptr || this->capture_task_done_ == nullptr ||
       xTaskCreatePinnedToCore(ESPVideoCamera::capture_task_trampoline, "esp_video_cap", 8192, this, 3,
-                              &this->capture_task_, 0) != pdPASS) {
+                              &this->capture_task_, capture_core) != pdPASS) {
     this->capture_task_running_.store(false, std::memory_order_release);
     ESP_LOGE(TAG, "Failed to create capture task");
     this->mark_failed();
