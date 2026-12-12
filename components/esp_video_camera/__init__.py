@@ -11,7 +11,7 @@ components. Nothing is vendored.
 from pathlib import Path
 
 import esphome.codegen as cg
-from esphome.components import i2c
+from esphome.components import esp32, i2c
 from esphome.components.esp32 import (
     add_extra_build_file,
     add_idf_component,
@@ -171,22 +171,18 @@ async def to_code(config):
     # compatible versions: esp_cam_sensor (MIPI sensor drivers), esp_sccb_intf
     # (camera I2C/SCCB) and esp_ipa (ISP/IPA tuning).
     jpeg_enabled = config[CONF_DEVICE] in ("jpeg", "/dev/video10")
-    # Official CSI format selection supports the IDF 5.5.6 backport on pre-v3
-    # P4. Resolve its sibling sensor/ISP components from the same source tree.
+    # esp_video 2.6.0 selects esp_cam_sensor 2.7.0, esp_ipa 2.5.0 and
+    # esp_sccb_intf 1.0.0 from one tree. Its manifest also owns USB UVC.
     add_idf_component(
         name="espressif/esp_video",
         repo="https://github.com/espressif/esp-video-components.git",
-        ref="79ae6117e58e0cf831c8e96820af72e877b5fb82",
+        ref="f9414be3aad71589cdbe4fb963e4a6ffeb080f75",
         path="esp_video",
     )
     # H.264 consumers declare their real codec dependency. JPEG firmware does
     # not need the manifest's default H.264 library or a dummy component.
     add_idf_sdkconfig_option("CONFIG_ESP_VIDEO_USE_CUSTOMIZED_ESP_H264_VERSION", True)
-    if config[CONF_ENABLE_UVC]:
-        # USB-UVC host driver, aligned with esp_video 2.x's own dependency.
-        add_idf_component(name="espressif/usb_host_uvc", ref="2.6.*")
-
-    # Pipeline features. Kconfig keys verified against esp_video 2.4.
+    # Pipeline features. Kconfig keys verified against esp_video 2.6.
     # ENABLE_ISP_PIPELINE_CONTROLLER (default n) is what pulls in esp_ipa and
     # runs the AWB/AE/CCM/gamma automation that applies the sensor IPA JSON
     # tuning; without it the MIPI image is unprocessed (washed-out / green cast).
@@ -215,9 +211,13 @@ async def to_code(config):
 
     if config[CONF_ENABLE_UVC]:
         add_idf_sdkconfig_option("CONFIG_ESP_VIDEO_ENABLE_USB_UVC_VIDEO_DEVICE", True)
+        if esp32.idf_version() >= cv.Version(6, 0, 0):
+            # IDF 6 moved usb/usb_host.h out of the SDK. esp_video resolves
+            # USB privately through UVC. Our host event loop also uses its API.
+            esp32.add_src_cmake('idf_component_optional_requires(PRIVATE "espressif__usb")')
 
     # Auto-detect the MIPI-CSI sensors shipped with espressif/esp_cam_sensor over
-    # the shared I2C bus. Kconfig keys verified against esp_cam_sensor 2.4.
+    # the shared I2C bus. Kconfig keys verified against esp_cam_sensor 2.7.
     for sensor in ("SC202CS", "OV5647", "SC2336"):
         add_idf_sdkconfig_option(f"CONFIG_CAMERA_{sensor}", True)
         add_idf_sdkconfig_option(

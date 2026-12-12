@@ -157,7 +157,7 @@ sources remain supported. These are admission limits, not throughput claims.
 * ESP32-P4 with a MIPI-CSI sensor supported by `esp_cam_sensor`
   (auto-detected: SC202CS, OV5647, SC2336), or a USB-UVC camera.
 * External PSRAM for the JPEG handoff copy.
-* ESP-IDF **>= 5.4** (required by `esp_video` 2.4.1).
+* ESP-IDF **>= 5.4** (required by `esp_video` 2.6.0).
 * **The `esp-idf` toolchain --- this is mandatory**, see below.
 
 ### `esp32: toolchain: esp-idf` is required
@@ -452,8 +452,11 @@ Verified working: sensor detected over SCCB, IPA tuning loaded, ISP streaming
 (AE converging), JPEG frames delivered over the ESPHome API (e.g. 800x800 ->
 ~21.7 KB), camera entity visible in Home Assistant, no watchdog resets.
 
-The current dependency graph uses the published `esp_video` 2.4.1 component,
-`esp_cam_sensor` 2.4.x, `esp_ipa` 2.3.x and compatible `esp_h264` 1.3.x.
+Development CI generates JPEG, CSI and USB-UVC configurations with ESPHome
+2026.12.0b3 and ESP-IDF 6.1.1. The hardware results above cover the earlier
+versions listed there. The current [official component tree](https://github.com/espressif/esp-video-components/tree/f9414be3aad71589cdbe4fb963e4a6ffeb080f75)
+supplies `esp_video` 2.6.0, `esp_cam_sensor` 2.7.0, `esp_ipa` 2.5.0 and
+`esp_sccb_intf` 1.0.0. The video manifest selects USB-UVC 2.6.x.
 
 ---
 
@@ -466,11 +469,9 @@ The current dependency graph uses the published `esp_video` 2.4.1 component,
 * **The ESP32-P4 has a single hardware JPEG engine**, shared between encode and
   decode. If something else in your firmware decodes JPEG in hardware (an image
   component, a display pipeline), the two contend for the same device.
-* **JPEG/MJPEG output only.** There is no H.264 path in this camera component.
-  Direct JPEG/MJPEG builds satisfy esp_video's inactive H.264 manifest edge
-  with an empty local component, so `esp_h264` is neither downloaded nor
-  compiled. Raw CSI integrations do not install that stub and can resolve the
-  real codec from their separate encoder component.
+* **JPEG/MJPEG or raw CSI output.** The camera sets
+  `CONFIG_ESP_VIDEO_USE_CUSTOMIZED_ESP_H264_VERSION` so JPEG builds can omit
+  H.264. A separate encoder consuming raw CSI selects its own codec provider.
 * **`resolution:` cannot conjure modes** the sensor driver was not compiled with
   --- see "Sensor modes".
 * **Only three MIPI sensors are auto-detected** (SC202CS, OV5647, SC2336); that

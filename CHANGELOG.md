@@ -2,6 +2,10 @@
 
 ## Unreleased: official P4 dependencies
 
+* Select the official 2.6.0 video tree with sensor 2.7.0, IPA 2.5.0 and SCCB
+  1.0.0. Preserve the shared I2C bus and SC202CS tuning. The video component
+  manages the UVC driver and the camera uses its USB host API on IDF 6.
+* Exercise JPEG, raw CSI and UVC code generation with ESPHome 2026.12.0b3.
 * Select the official esp_video CSI correction for pre-rev3 P4 silicon and
   remove the separate local CSI compatibility hook.
 * Use esp_video's supported custom H.264 dependency selection instead of an
