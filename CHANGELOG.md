@@ -2,6 +2,7 @@
 
 ## Unreleased: official P4 dependencies
 
+* Require ESPHome 2026.12.0 or newer for standalone camera configurations.
 * Select the official 2.6.0 video tree with sensor 2.7.0, IPA 2.5.0 and SCCB
   1.0.0. Preserve the shared I2C bus and SC202CS tuning. The video component
   manages the UVC driver and the camera uses its USB host API on IDF 6.

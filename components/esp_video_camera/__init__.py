@@ -108,6 +108,7 @@ def _xclk_pin(value):
 
 
 CONFIG_SCHEMA = cv.All(
+    cv.require_esphome_version(2026, 12, 0),
     cv.Schema(
         {
             cv.GenerateID(): cv.declare_id(ESPVideoCamera),

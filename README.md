@@ -1,5 +1,7 @@
 # esp_video_camera --- ESP32-P4 MIPI-CSI camera platform for ESPHome
 
+Development builds require ESPHome 2026.12.0 or newer.
+
 The current `dev` sources participate in the coordinated
 [VoIP Stack 2026.12.0-dev preview](https://github.com/n-IA-hane/esphome-intercom/releases/tag/v2026.12.0-dev).
 Use its attached source manifest to identify the matching camera commit.
