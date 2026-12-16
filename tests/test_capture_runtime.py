@@ -488,6 +488,9 @@ def test_capture_task_core_follows_dsi_setup_only_for_idf6_csi(tmp_path, idf_maj
 #include <cassert>
 #include <string>
 #include <atomic>
+#if __has_include(<unistd.h>)
+#include <unistd.h>
+#endif
 #define ESP_VIDEO_JPEG_DEVICE_NAME "/dev/video10"
 #define ESP_VIDEO_MIPI_CSI_DEVICE_NAME "/dev/video0"
 #define ESP_VIDEO_USB_UVC_NAME_PREFIX "/dev/video4"
@@ -498,8 +501,6 @@ using BaseType_t = int;
 constexpr int O_RDWR=2, O_NONBLOCK=4, pdPASS=1;
 int setup_core, worker_core;
 int xPortGetCoreID() { return setup_core; }
-int open(const char *,int) { return 1; }
-void close(int) {}
 void *xSemaphoreCreateMutex() { return &worker_core; }
 void *xSemaphoreCreateBinaryStatic(int *storage) { return storage; }
 int xTaskCreatePinnedToCore(void(*)(void *),const char*,int,void*,int,int*,int core) {
@@ -507,6 +508,9 @@ int xTaskCreatePinnedToCore(void(*)(void *),const char*,int,void*,int,int*,int c
     return pdPASS;
 }
 struct ESPVideoCamera {
+    // Scope the test adapters here so they never replace host POSIX functions.
+    static int open(const char *, int) { return 1; }
+    static int close(int) { return 0; }
     std::string device_, resolved_device_;
     bool is_hw_jpeg_, is_raw_csi_;
     void *frame_mutex_, *capture_task_done_;
