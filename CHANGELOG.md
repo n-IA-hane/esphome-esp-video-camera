@@ -1,19 +1,21 @@
 # Changelog
 
-## Unreleased: official P4 dependencies
+## 2026.12.1
+
+### Official P4 dependencies
 
 * Require ESPHome 2026.12.0 or newer for standalone camera configurations.
 * Select the official 2.6.0 video tree with sensor 2.7.0, IPA 2.5.0 and SCCB
   1.0.0. Preserve the shared I2C bus and SC202CS tuning. The video component
   manages the UVC driver and the camera uses its USB host API on IDF 6.
-* Exercise JPEG, raw CSI and UVC code generation with ESPHome 2026.12.0b3.
+* Exercise JPEG, raw CSI and UVC code generation with ESPHome 2026.12.0.
 * Select the official esp_video CSI correction for pre-rev3 P4 silicon and
   remove the separate local CSI compatibility hook.
 * Use esp_video's supported custom H.264 dependency selection instead of an
   empty component stub. Dedicated CSI, shared hardware-JPEG admission and
   direct compressed-camera paths keep their existing responsibilities.
 
-## Unreleased: shared hardware-JPEG frame cadence
+### Shared hardware-JPEG frame cadence
 
 * Admit hardware-JPEG frames once, on the existing capture task, before raw
   callbacks, PPA rotation and hardware JPEG encoding. Every consumer, including
@@ -29,8 +31,9 @@
   including buffer ownership and failure paths under ASan/UBSan. This records
   software behavior, not a measured hardware FPS or CPU improvement.
 
-This development branch carries this change ahead of upstream review. The
-previous camera-source notes below describe their published versions.
+For this release use `github://n-IA-hane/esphome-esp-video-camera@main`
+with ESPHome’s built-in `camera` component. The earlier preview below describes
+the camera source used at that time.
 
 ## 2026.10.0-dev: use the upstream camera component
 

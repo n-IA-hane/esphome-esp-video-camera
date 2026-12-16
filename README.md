@@ -1,12 +1,8 @@
 # esp_video_camera --- ESP32-P4 MIPI-CSI camera platform for ESPHome
 
-Development builds require ESPHome 2026.12.0 or newer.
-
-The current `dev` sources participate in the coordinated
-[VoIP Stack 2026.12.1-dev preview](https://github.com/n-IA-hane/esphome-intercom/releases/tag/v2026.12.1-dev).
-Use its attached source manifest to identify the matching camera commit.
-
-Current stable release: [2026.9.2](https://github.com/n-IA-hane/esphome-esp-video-camera/releases/tag/v2026.9.2).
+**Stable release [2026.12.1](CHANGELOG.md#2026121)** requires ESPHome 2026.12.0
+or newer. For a coordinated VoIP Stack installation, the 2026.12.1 source
+manifest identifies the matching camera commit.
 
 An ESPHome external component that turns an ESP32-P4 with a MIPI-CSI sensor into
 a **native ESPHome `camera` entity**: Home Assistant discovers it as a real
@@ -23,16 +19,14 @@ through the IDF component manager --- nothing is vendored.
 
 ## Credit
 
-This component is **not mine**. It was written by
-[youkorr](https://github.com/youkorr) and submitted to ESPHome as
-[pull request esphome/esphome#16944](https://github.com/esphome/esphome/pull/16944)
-("[esp_video_camera] Add ESP32-P4 esp_video (V4L2) camera platform"), itself a
-port of [youkorr/esphome_esp-video](https://github.com/youkorr/esphome_esp-video).
-That PR is still open and unmerged.
-
-This repository is that component **plus the fixes needed to make it actually
-run on real hardware** (Waveshare ESP32-P4 + OV5647). The changes are documented
-below; see [`NOTICE`](NOTICE) for licensing and attribution.
+[youkorr](https://github.com/youkorr) wrote the original component, a port of
+[youkorr/esphome_esp-video](https://github.com/youkorr/esphome_esp-video), and submitted
+[esphome/esphome#16944](https://github.com/esphome/esphome/pull/16944).
+[Psix-anp](https://github.com/Psix-anp/esphome-esp-video-camera) contributed the
+Waveshare ESP32-P4 and OV5647 fixes described below. This fork by
+[n-IA-hane](https://github.com/n-IA-hane/esphome-esp-video-camera) adds the
+shared frame budget and integration with the coordinated VoIP Stack profiles.
+See [NOTICE](NOTICE) for attribution and [CHANGELOG.md](CHANGELOG.md) for changes.
 
 ---
 
@@ -161,32 +155,11 @@ sources remain supported. These are admission limits, not throughput claims.
 * ESP32-P4 with a MIPI-CSI sensor supported by `esp_cam_sensor`
   (auto-detected: SC202CS, OV5647, SC2336), or a USB-UVC camera.
 * External PSRAM for the JPEG handoff copy.
-* ESP-IDF **>= 5.4** (required by `esp_video` 2.6.0).
-* **The `esp-idf` toolchain --- this is mandatory**, see below.
-
-### `esp32: toolchain: esp-idf` is required
-
-The component pulls managed Espressif components (`add_idf_component()`) and
-sets Kconfig options (`add_idf_sdkconfig_option()`). That machinery only works
-on the native ESP-IDF toolchain. On the PlatformIO toolchain `esphome config`
-still validates, and the build then fails during code generation with:
-
-```
-esp_video_camera requires the esp-idf framework.
-```
-
-* **ESPHome 2026.7.0 and later** --- `esp-idf` is the default toolchain; nothing
-  to do.
-* **ESPHome 2026.6.x** --- the option exists but defaults to `platformio`. Set it
-  explicitly:
-
-```yaml
-esp32:
-  variant: esp32p4
-  toolchain: esp-idf   # REQUIRED on 2026.6.x --- default there is platformio
-  framework:
-    type: esp-idf
-```
+* ESPHome 2026.12.0 or newer with the native ESP-IDF toolchain. ESPHome
+  2026.12.0 recommends ESP-IDF 6.1.1. The camera uses the IDF component
+  manager and SDK configuration options.
+* ESPHome supplies the base `camera` component. Remove any external override
+  that imports it from the original pull request.
 
 Note that the first build with this toolchain downloads the full IDF toolchain
 (a few minutes and several GB into `.esphome/idf/`).
@@ -200,11 +173,6 @@ external_components:
   # This component.
   - source: github://n-IA-hane/esphome-esp-video-camera@main
     components: [esp_video_camera]
-  # The base `camera` platform is not in ESPHome yet either --- it comes from the
-  # same (still unmerged) pull request.
-  - source: github://pr#16944
-    components: [camera]
-    refresh: 1d
 
 esp32:
   variant: esp32p4
@@ -456,8 +424,8 @@ Verified working: sensor detected over SCCB, IPA tuning loaded, ISP streaming
 (AE converging), JPEG frames delivered over the ESPHome API (e.g. 800x800 ->
 ~21.7 KB), camera entity visible in Home Assistant, no watchdog resets.
 
-Development CI generates JPEG, CSI and USB-UVC configurations with ESPHome
-2026.12.0b3 and ESP-IDF 6.1.1. The hardware results above cover the earlier
+The code generation checks cover JPEG, CSI and USB-UVC configurations with ESPHome
+2026.12.0 and ESP-IDF 6.1.1. The hardware results above cover the earlier
 versions listed there. The current [official component tree](https://github.com/espressif/esp-video-components/tree/f9414be3aad71589cdbe4fb963e4a6ffeb080f75)
 supplies `esp_video` 2.6.0, `esp_cam_sensor` 2.7.0, `esp_ipa` 2.5.0 and
 `esp_sccb_intf` 1.0.0. The video manifest selects USB-UVC 2.6.x.
@@ -466,10 +434,6 @@ supplies `esp_video` 2.6.0, `esp_cam_sensor` 2.7.0, `esp_ipa` 2.5.0 and
 
 ## Known limitations
 
-* **The upstream PR is not merged.** Both this component and the base `camera`
-  platform it builds on come from
-  [esphome/esphome#16944](https://github.com/esphome/esphome/pull/16944), which
-  is open and may change or be rejected. Nothing here is API-stable.
 * **The ESP32-P4 has a single hardware JPEG engine**, shared between encode and
   decode. If something else in your firmware decodes JPEG in hardware (an image
   component, a display pipeline), the two contend for the same device.
