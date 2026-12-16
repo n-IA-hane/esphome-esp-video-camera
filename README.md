@@ -3,7 +3,7 @@
 Development builds require ESPHome 2026.12.0 or newer.
 
 The current `dev` sources participate in the coordinated
-[VoIP Stack 2026.12.0-dev preview](https://github.com/n-IA-hane/esphome-intercom/releases/tag/v2026.12.0-dev).
+[VoIP Stack 2026.12.1-dev preview](https://github.com/n-IA-hane/esphome-intercom/releases/tag/v2026.12.1-dev).
 Use its attached source manifest to identify the matching camera commit.
 
 Current stable release: [2026.9.2](https://github.com/n-IA-hane/esphome-esp-video-camera/releases/tag/v2026.9.2).
